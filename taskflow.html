@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TaskFlow — To-Do List</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#0d0d0f; --surface:#16161a; --border:#2a2a32;
+  --accent:#e8c97d; --text-primary:#f0ece4; --text-muted:#6b6b78;
+  --text-dim:#9898a8; --done-color:#3a3a46; --danger:#f87171;
+  --radius:14px; --radius-sm:8px; --transition:0.22s cubic-bezier(0.4,0,0.2,1);
+}
+html { font-size: 16px; }
+body {
+  font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text-primary);
+  min-height:100vh; display:flex; align-items:flex-start; justify-content:center;
+  padding:40px 16px 80px; overflow-x:hidden; position:relative;
+}
+.bg-orb { position:fixed; border-radius:50%; filter:blur(90px); pointer-events:none; z-index:0; opacity:0.18; }
+.orb1 { width:420px; height:420px; background:radial-gradient(circle,#a78bfa,transparent 70%); top:-100px; right:-80px; }
+.orb2 { width:340px; height:340px; background:radial-gradient(circle,#e8c97d,transparent 70%); bottom:40px; left:-80px; }
+.app-wrapper { position:relative; z-index:1; width:100%; max-width:560px; animation:fadeUp 0.5s ease both; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+.app-header { text-align:center; margin-bottom:36px; }
+.header-tag { font-size:0.72rem; letter-spacing:0.22em; color:var(--accent); text-transform:uppercase; margin-bottom:10px; opacity:0.85; }
+.app-title {
+  font-family:'Playfair Display',serif; font-size:clamp(2.4rem,6vw,3.4rem); font-weight:700;
+  letter-spacing:-0.02em; line-height:1.1;
+  background:linear-gradient(135deg,var(--text-primary) 0%,var(--accent) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.app-subtitle { font-size:0.9rem; color:var(--text-muted); margin-top:6px; font-weight:300; }
+.input-section { margin-bottom:24px; }
+.input-group {
+  display:flex; gap:10px; align-items:center; background:var(--surface);
+  border:1px solid var(--border); border-radius:var(--radius); padding:6px 6px 6px 18px;
+  transition:border-color var(--transition),box-shadow var(--transition);
+}
+.input-group:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,201,125,0.1); }
+.task-input {
+  flex:1; background:transparent; border:none; outline:none;
+  font-family:'DM Sans',sans-serif; font-size:0.95rem; color:var(--text-primary); font-weight:400;
+}
+.task-input::placeholder { color:var(--text-muted); }
+.add-btn {
+  display:flex; align-items:center; gap:6px; background:var(--accent); color:#0d0d0f;
+  border:none; border-radius:var(--radius-sm); padding:10px 18px;
+  font-family:'DM Sans',sans-serif; font-size:0.88rem; font-weight:500; cursor:pointer;
+  transition:transform var(--transition),box-shadow var(--transition),background var(--transition); white-space:nowrap;
+}
+.add-btn:hover { background:#f0d898; transform:translateY(-1px); box-shadow:0 4px 16px rgba(232,201,125,0.25); }
+.add-btn:active { transform:translateY(0); }
+.btn-icon { font-size:1.1rem; font-weight:300; }
+.input-hint { font-size:0.75rem; color:var(--text-muted); text-align:right; margin-top:6px; padding-right:4px; opacity:0.7; transition:color var(--transition); }
+.input-hint.error { color:var(--danger); opacity:1; }
+.stats-bar {
+  display:flex; align-items:center; background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 20px; margin-bottom:14px; flex-wrap:wrap; gap:8px;
+}
+.stat { display:flex; flex-direction:column; align-items:center; min-width:48px; }
+.stat-num { font-family:'Playfair Display',serif; font-size:1.4rem; color:var(--accent); line-height:1; }
+.stat-label { font-size:0.68rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; margin-top:2px; }
+.stat-divider { width:1px; height:28px; background:var(--border); margin:0 12px; }
+.filter-group { margin-left:auto; display:flex; gap:4px; }
+.filter-btn {
+  background:transparent; border:1px solid var(--border); color:var(--text-dim);
+  font-family:'DM Sans',sans-serif; font-size:0.78rem; padding:5px 12px;
+  border-radius:20px; cursor:pointer; transition:all var(--transition);
+}
+.filter-btn:hover { border-color:var(--accent); color:var(--accent); }
+.filter-btn.active { background:var(--accent); border-color:var(--accent); color:#0d0d0f; font-weight:500; }
+.task-list { list-style:none; display:flex; flex-direction:column; gap:8px; }
+.task-item {
+  display:flex; align-items:center; gap:14px; background:var(--surface);
+  border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px;
+  transition:border-color var(--transition),transform var(--transition),opacity var(--transition);
+  animation:slideIn 0.28s ease both; position:relative; overflow:hidden;
+}
+.task-item::before {
+  content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+  background:var(--accent); border-radius:3px 0 0 3px; opacity:0; transition:opacity var(--transition);
+}
+.task-item:hover { border-color:#3a3a48; transform:translateX(2px); }
+.task-item:hover::before { opacity:1; }
+.task-item.completed { border-color:var(--done-color); opacity:0.6; }
+.task-item.completed::before { background:var(--text-muted); opacity:1; }
+@keyframes slideIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+@keyframes slideOut { from{opacity:1;transform:translateX(0) scaleY(1);max-height:80px} to{opacity:0;transform:translateX(8px) scaleY(0.8);max-height:0;padding:0;margin:0} }
+.task-item.removing { animation:slideOut 0.25s ease forwards; }
+.task-check {
+  flex-shrink:0; width:22px; height:22px; border:2px solid var(--border); border-radius:50%;
+  cursor:pointer; transition:all var(--transition); display:flex; align-items:center; justify-content:center; position:relative;
+}
+.task-check:hover { border-color:var(--accent); background:rgba(232,201,125,0.08); }
+.task-check.checked { background:var(--accent); border-color:var(--accent); }
+.task-check.checked::after { content:'✓'; font-size:0.75rem; color:#0d0d0f; font-weight:700; }
+.task-text { flex:1; font-size:0.92rem; color:var(--text-primary); line-height:1.4; word-break:break-word; transition:color var(--transition); }
+.task-item.completed .task-text { text-decoration:line-through; color:var(--text-muted); }
+.delete-btn {
+  flex-shrink:0; background:transparent; border:1px solid transparent; color:var(--text-muted);
+  font-size:1rem; cursor:pointer; border-radius:var(--radius-sm); width:30px; height:30px;
+  display:flex; align-items:center; justify-content:center; transition:all var(--transition); opacity:0;
+}
+.task-item:hover .delete-btn { opacity:1; }
+.delete-btn:hover { border-color:var(--danger); color:var(--danger); background:rgba(248,113,113,0.08); }
+.empty-state { text-align:center; padding:56px 24px; display:none; }
+.empty-state.visible { display:block; }
+.empty-icon { font-size:2.2rem; color:var(--text-muted); margin-bottom:14px; animation:spin 8s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+.empty-state p { color:var(--text-muted); font-size:0.9rem; font-weight:300; line-height:1.8; }
+.app-footer { margin-top:20px; text-align:right; }
+.clear-btn {
+  background:transparent; border:none; color:var(--text-muted); font-family:'DM Sans',sans-serif;
+  font-size:0.8rem; cursor:pointer; padding:6px 0; transition:color var(--transition);
+  text-decoration:underline; text-underline-offset:3px; text-decoration-color:transparent;
+}
+.clear-btn:hover { color:var(--danger); text-decoration-color:var(--danger); }
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+  </style>
+</head>
+<body>
+
+  <div class="bg-orb orb1"></div>
+  <div class="bg-orb orb2"></div>
+
+  <main class="app-wrapper">
+    <header class="app-header">
+      <div class="header-tag">— productivity —</div>
+      <h1 class="app-title">TaskFlow</h1>
+      <p class="app-subtitle">Stay focused. Get things done.</p>
+    </header>
+
+    <section class="input-section">
+      <div class="input-group">
+        <input type="text" id="taskInput" class="task-input" placeholder="What needs to be done?" maxlength="120" autocomplete="off"/>
+        <button id="addBtn" class="add-btn" aria-label="Add task">
+          <span class="btn-icon">+</span>
+          <span class="btn-label">Add</span>
+        </button>
+      </div>
+      <div class="input-hint" id="inputHint">Press Enter or click Add</div>
+    </section>
+
+    <section class="stats-bar">
+      <div class="stat"><span class="stat-num" id="totalCount">0</span><span class="stat-label">Total</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><span class="stat-num" id="doneCount">0</span><span class="stat-label">Done</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><span class="stat-num" id="pendingCount">0</span><span class="stat-label">Pending</span></div>
+      <div class="filter-group">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="active">Active</button>
+        <button class="filter-btn" data-filter="done">Done</button>
+      </div>
+    </section>
+
+    <ul class="task-list" id="taskList"></ul>
+
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">✦</div>
+      <p>No tasks yet.<br/>Add something above!</p>
+    </div>
+
+    <footer class="app-footer">
+      <button class="clear-btn" id="clearDoneBtn">Clear completed</button>
+    </footer>
+  </main>
+
+  <script>
+let tasks = [], filter = 'all';
+const $ = id => document.getElementById(id);
+const taskInput = $('taskInput'), addBtn = $('addBtn'), taskList = $('taskList');
+const emptyState = $('emptyState'), inputHint = $('inputHint');
+const totalCount = $('totalCount'), doneCount = $('doneCount'), pendingCount = $('pendingCount');
+const filterBtns = document.querySelectorAll('.filter-btn');
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+function addTask() {
+  const text = taskInput.value.trim();
+  if (!text) { showHintError('Please enter a task first!'); taskInput.focus(); return; }
+  tasks.push({ id: uid(), text, completed: false });
+  taskInput.value = ''; taskInput.focus(); resetHint(); render();
+}
+
+function toggleTask(id) {
+  const t = tasks.find(t => t.id === id);
+  if (t) { t.completed = !t.completed; render(); }
+}
+
+function deleteTask(id) {
+  const li = document.querySelector(`[data-id="${id}"]`);
+  if (!li) return;
+  li.classList.add('removing');
+  li.addEventListener('animationend', () => { tasks = tasks.filter(t => t.id !== id); render(); }, { once:true });
+}
+
+function clearCompleted() { tasks = tasks.filter(t => !t.completed); render(); }
+
+function getFiltered() {
+  if (filter === 'active') return tasks.filter(t => !t.completed);
+  if (filter === 'done')   return tasks.filter(t =>  t.completed);
+  return tasks;
+}
+
+function createItem(task) {
+  const li = document.createElement('li');
+  li.className = `task-item${task.completed ? ' completed' : ''}`;
+  li.dataset.id = task.id;
+
+  const chk = document.createElement('div');
+  chk.className = `task-check${task.completed ? ' checked' : ''}`;
+  chk.setAttribute('role','checkbox'); chk.setAttribute('aria-checked', task.completed); chk.setAttribute('tabindex','0');
+  chk.title = task.completed ? 'Mark as pending' : 'Mark as done';
+  chk.addEventListener('click', () => toggleTask(task.id));
+  chk.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') toggleTask(task.id); });
+
+  const txt = document.createElement('span');
+  txt.className = 'task-text'; txt.textContent = task.text;
+
+  const del = document.createElement('button');
+  del.className = 'delete-btn'; del.innerHTML = '&#x2715;';
+  del.title = 'Remove task'; del.setAttribute('aria-label',`Delete: ${task.text}`);
+  del.addEventListener('click', () => deleteTask(task.id));
+
+  li.append(chk, txt, del);
+  return li;
+}
+
+function render() {
+  const done = tasks.filter(t => t.completed).length;
+  totalCount.textContent = tasks.length;
+  doneCount.textContent = done;
+  pendingCount.textContent = tasks.length - done;
+  taskList.innerHTML = '';
+  const list = getFiltered();
+  list.forEach(t => taskList.appendChild(createItem(t)));
+  emptyState.classList.toggle('visible', list.length === 0);
+}
+
+filterBtns.forEach(btn => btn.addEventListener('click', () => {
+  filterBtns.forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); filter = btn.dataset.filter; render();
+}));
+
+function showHintError(msg) { inputHint.textContent = msg; inputHint.classList.add('error'); setTimeout(resetHint, 2200); }
+function resetHint() { inputHint.textContent = 'Press Enter or click Add'; inputHint.classList.remove('error'); }
+
+addBtn.addEventListener('click', addTask);
+taskInput.addEventListener('keydown', e => { if (e.key==='Enter') addTask(); });
+$('clearDoneBtn').addEventListener('click', clearCompleted);
+
+(function init() {
+  ['Read 20 pages of a book 📚','Complete the JS assignment','Drink 8 glasses of water 💧']
+    .forEach(text => tasks.push({ id:uid(), text, completed:false }));
+  tasks[2].completed = true;
+  render();
+})();
+  </script>
+</body>
+</html>
